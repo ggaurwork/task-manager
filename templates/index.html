@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TaskManager</title>
+<style>
+/* ── CSS Variables ─────────────────────────────────────────────────────── */
+:root[data-theme="dark"] {
+  --bg:        #0f1117;
+  --bg2:       #1a1d27;
+  --bg3:       #22273a;
+  --border:    #2e3350;
+  --accent:    #6c8eff;
+  --accent2:   #a78bfa;
+  --green:     #34d399;
+  --amber:     #fbbf24;
+  --red:       #f87171;
+  --text:      #e2e8f0;
+  --text2:     #94a3b8;
+  --shadow:    0 4px 24px rgba(0,0,0,.45);
+}
+:root[data-theme="light"] {
+  --bg:        #f1f5f9;
+  --bg2:       #ffffff;
+  --bg3:       #e2e8f0;
+  --border:    #cbd5e1;
+  --accent:    #4f6ef7;
+  --accent2:   #7c3aed;
+  --green:     #10b981;
+  --amber:     #d97706;
+  --red:       #ef4444;
+  --text:      #1e293b;
+  --text2:     #64748b;
+  --shadow:    0 4px 24px rgba(0,0,0,.12);
+}
+
+/* ── Reset ─────────────────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);display:flex;height:100vh;overflow:hidden}
+
+/* ── Layout ─────────────────────────────────────────────────────────────── */
+#sidebar{width:280px;min-width:280px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#topbar{height:56px;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:12px;flex-shrink:0}
+#content{flex:1;overflow-y:auto;padding:24px}
+
+/* ── Sidebar ────────────────────────────────────────────────────────────── */
+.sb-header{padding:16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.sb-header h2{font-size:.85rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text2)}
+#clock{font-size:1.1rem;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.sb-section{padding:12px 16px;border-bottom:1px solid var(--border)}
+.sb-section h3{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text2);margin-bottom:8px}
+
+/* current task card */
+#current-card{background:linear-gradient(135deg,var(--accent)22,var(--accent2)11);border:1px solid var(--accent)44;border-radius:10px;padding:12px}
+#current-card .ct-label{font-size:.7rem;color:var(--accent);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+#current-card .ct-title{font-size:.95rem;font-weight:600;margin:4px 0}
+#current-card .ct-time{font-size:.75rem;color:var(--text2)}
+#current-card.empty{border-color:var(--border);background:var(--bg3)}
+#current-card.empty .ct-label{color:var(--text2)}
+
+/* upcoming list */
+.uc-item{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--border)44}
+.uc-item:last-child{border-bottom:none}
+.uc-badge{background:var(--bg3);border-radius:4px;padding:2px 6px;font-size:.7rem;color:var(--text2);white-space:nowrap;flex-shrink:0}
+.uc-title{font-size:.8rem;color:var(--text)}
+
+/* notification stack */
+#notif-stack{padding:12px 16px;flex:1;overflow-y:auto}
+.notif-card{background:var(--amber)18;border:1px solid var(--amber)55;border-radius:8px;padding:10px 12px;margin-bottom:8px;position:relative}
+.notif-card .nc-title{font-size:.8rem;font-weight:600;color:var(--amber)}
+.notif-card .nc-msg{font-size:.75rem;color:var(--text2);margin-top:2px}
+.notif-close{position:absolute;top:8px;right:8px;cursor:pointer;color:var(--text2);line-height:1;font-size:1rem}
+.notif-close:hover{color:var(--text)}
+
+/* ── Topbar ─────────────────────────────────────────────────────────────── */
+.tab-btn{background:none;border:none;color:var(--text2);font-size:.85rem;font-weight:500;padding:6px 14px;border-radius:6px;cursor:pointer;transition:.15s}
+.tab-btn.active,.tab-btn:hover{background:var(--accent)22;color:var(--accent)}
+.spacer{flex:1}
+#theme-toggle{background:none;border:1px solid var(--border);color:var(--text2);padding:5px 12px;border-radius:6px;cursor:pointer;font-size:.8rem}
+#theme-toggle:hover{border-color:var(--accent);color:var(--accent)}
+#date-display{font-size:.8rem;color:var(--text2)}
+
+/* ── Add task bar ────────────────────────────────────────────────────────── */
+#add-bar{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px 16px;margin-bottom:20px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#add-bar input,#add-bar select{background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:6px 10px;font-size:.85rem;outline:none}
+#add-bar input:focus,#add-bar select:focus{border-color:var(--accent)}
+#add-title{flex:1;min-width:180px}
+#add-date{width:140px}
+#add-start,#add-end{width:90px}
+.btn{background:var(--accent);color:#fff;border:none;border-radius:6px;padding:7px 16px;font-size:.85rem;font-weight:600;cursor:pointer;transition:.15s}
+.btn:hover{filter:brightness(1.15)}
+.btn-sm{padding:4px 10px;font-size:.75rem;border-radius:4px}
+.btn-ghost{background:none;border:1px solid var(--border);color:var(--text2)}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+.btn-danger{background:var(--red)22;border:1px solid var(--red)44;color:var(--red)}
+.btn-danger:hover{background:var(--red)44}
+
+/* ── Task tree ───────────────────────────────────────────────────────────── */
+.task-tree{display:flex;flex-direction:column;gap:6px}
+.task-node{border-radius:8px;background:var(--bg2);border:1px solid var(--border);transition:.15s}
+.task-node:hover{border-color:var(--border)}
+.task-node.done>.task-row .task-title{text-decoration:line-through;color:var(--text2)}
+.task-node.active-block{border-color:var(--accent)88;box-shadow:0 0 0 2px var(--accent)22}
+
+.task-row{display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:default}
+.task-check{width:18px;height:18px;border-radius:4px;border:2px solid var(--border);background:none;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:.15s}
+.task-check:hover{border-color:var(--green)}
+.task-check.checked{background:var(--green);border-color:var(--green)}
+.task-check.checked::after{content:'✓';color:#fff;font-size:.7rem;font-weight:700}
+
+.task-expand{background:none;border:none;color:var(--text2);cursor:pointer;padding:0 2px;font-size:.8rem;flex-shrink:0}
+.task-title-wrap{flex:1;display:flex;align-items:center;gap:6px;min-width:0}
+.task-title{font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task-meta{font-size:.7rem;color:var(--text2);white-space:nowrap}
+.task-badge{font-size:.65rem;padding:2px 6px;border-radius:10px;font-weight:600;flex-shrink:0}
+.badge-pending{background:var(--bg3);color:var(--text2)}
+.badge-in_progress{background:var(--amber)22;color:var(--amber)}
+.badge-done{background:var(--green)22;color:var(--green)}
+.badge-blocked{background:var(--red)22;color:var(--red)}
+
+.task-actions{display:flex;gap:4px;opacity:0;transition:.15s;flex-shrink:0}
+.task-node:hover .task-actions{opacity:1}
+
+/* status pill select */
+.status-select{background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:.7rem;padding:2px 4px;cursor:pointer}
+
+/* subtask indent */
+.subtask-container{padding-left:28px;border-left:2px solid var(--border);margin:0 12px 8px 28px;display:flex;flex-direction:column;gap:6px}
+
+/* inline add subtask */
+.add-subtask-row{display:flex;gap:6px;padding:4px 0;align-items:center;flex-wrap:wrap}
+.add-subtask-row input{background:var(--bg3);border:1px solid var(--border);border-radius:4px;color:var(--text);padding:4px 8px;font-size:.8rem;outline:none}
+.add-subtask-row input:focus{border-color:var(--accent)}
+
+/* actual time editor */
+.actual-row{display:flex;gap:6px;padding:4px 12px 8px 12px;flex-wrap:wrap;align-items:center;font-size:.75rem;color:var(--text2)}
+.actual-row input{background:var(--bg3);border:1px solid var(--border);border-radius:4px;color:var(--text);padding:3px 6px;font-size:.75rem;width:88px;outline:none}
+.actual-row input:focus{border-color:var(--accent)}
+.actual-row textarea{background:var(--bg3);border:1px solid var(--border);border-radius:4px;color:var(--text);padding:4px 8px;font-size:.75rem;resize:vertical;min-height:36px;flex:1;outline:none}
+.actual-row textarea:focus{border-color:var(--accent)}
+
+/* ── Empty / loading ──────────────────────────────────────────────────── */
+.empty-hint{text-align:center;color:var(--text2);padding:48px 0;font-size:.9rem}
+
+/* ── Scrollbars ───────────────────────────────────────────────────────── */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside id="sidebar">
+  <div class="sb-header">
+    <h2>TaskManager</h2>
+    <span id="clock">--:--</span>
+  </div>
+
+  <div class="sb-section">
+    <h3>Right Now</h3>
+    <div id="current-card" class="empty">
+      <div class="ct-label">No active block</div>
+      <div class="ct-title" style="color:var(--text2);font-size:.8rem">Nothing scheduled right now</div>
+      <div class="ct-time"></div>
+    </div>
+  </div>
+
+  <div class="sb-section">
+    <h3>Coming Up</h3>
+    <div id="upcoming-list"><p style="font-size:.78rem;color:var(--text2)">—</p></div>
+  </div>
+
+  <div id="notif-stack">
+    <h3 style="font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text2);margin-bottom:8px">Alerts</h3>
+    <div id="notif-inner"></div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN ═══ -->
+<div id="main">
+  <div id="topbar">
+    <button class="tab-btn active" onclick="switchTab('today')">Today</button>
+    <button class="tab-btn" onclick="switchTab('all')">All Tasks</button>
+    <span class="spacer"></span>
+    <span id="date-display"></span>
+    <button id="theme-toggle" onclick="toggleTheme()">☀ Light</button>
+  </div>
+
+  <div id="content">
+    <!-- Add task bar -->
+    <div id="add-bar">
+      <input id="add-title"  placeholder="New task title…" onkeydown="if(event.key==='Enter')addTask()">
+      <input id="add-date"   type="date">
+      <input id="add-start"  type="time" placeholder="Start">
+      <input id="add-end"    type="time" placeholder="End">
+      <button class="btn" onclick="addTask()">+ Add Task</button>
+    </div>
+
+    <!-- Task tree -->
+    <div id="task-tree" class="task-tree"></div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════════════════════
+let allTasks   = [];
+let currentTab = 'today';
+let expanded   = new Set();
+let showActual = new Set();  // nodes showing actual-time editor
+let notifQueue = [];         // { id, title, msg }
+let notifSeen  = new Set();  // dedup
+
+// ════════════════════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('add-date').value = todayStr();
+  document.getElementById('date-display').textContent =
+    new Date().toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  loadTasks();
+  updateClock();
+  setInterval(updateClock, 1000);
+  setInterval(loadSidebarCurrent, 30000);
+  setInterval(pollNotifications, 60000);
+  loadSidebarCurrent();
+});
+
+// ════════════════════════════════════════════════════════════════
+// CLOCK
+// ════════════════════════════════════════════════════════════════
+function updateClock() {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false});
+}
+
+function todayStr() {
+  return new Date().toISOString().slice(0,10);
+}
+
+// ════════════════════════════════════════════════════════════════
+// DATA
+// ════════════════════════════════════════════════════════════════
+async function api(method, path, body) {
+  const opts = { method, headers:{'Content-Type':'application/json'} };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(path, opts);
+  if (!r.ok) { const e = await r.text(); throw new Error(e); }
+  return r.json();
+}
+
+async function loadTasks() {
+  allTasks = await api('GET','/api/tasks');
+  renderTree();
+}
+
+// ════════════════════════════════════════════════════════════════
+// TAB
+// ════════════════════════════════════════════════════════════════
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  event.target.classList.add('active');
+  renderTree();
+}
+
+// ════════════════════════════════════════════════════════════════
+// ADD TASK (top-level)
+// ════════════════════════════════════════════════════════════════
+async function addTask() {
+  const title = document.getElementById('add-title').value.trim();
+  if (!title) return;
+  await api('POST','/api/tasks',{
+    title,
+    date:       document.getElementById('add-date').value,
+    start_time: document.getElementById('add-start').value,
+    end_time:   document.getElementById('add-end').value,
+  });
+  document.getElementById('add-title').value = '';
+  document.getElementById('add-start').value = '';
+  document.getElementById('add-end').value   = '';
+  await loadTasks();
+}
+
+// ════════════════════════════════════════════════════════════════
+// ADD SUBTASK inline
+// ════════════════════════════════════════════════════════════════
+async function addSubtask(parentId) {
+  const inp   = document.getElementById(`sub-input-${parentId}`);
+  const date  = document.getElementById(`sub-date-${parentId}`).value;
+  const start = document.getElementById(`sub-start-${parentId}`).value;
+  const end   = document.getElementById(`sub-end-${parentId}`).value;
+  const title = inp.value.trim();
+  if (!title) return;
+  await api('POST','/api/tasks',{ title, parent_id:parentId, date, start_time:start, end_time:end });
+  expanded.add(parentId);
+  await loadTasks();
+}
+
+// ════════════════════════════════════════════════════════════════
+// COMPLETE TOGGLE
+// ════════════════════════════════════════════════════════════════
+async function toggleComplete(id) {
+  await api('POST',`/api/tasks/${id}/complete`);
+  await loadTasks();
+}
+
+// ════════════════════════════════════════════════════════════════
+// STATUS CHANGE
+// ════════════════════════════════════════════════════════════════
+async function changeStatus(id, status) {
+  await api('PUT',`/api/tasks/${id}`,{ status });
+  await loadTasks();
+}
+
+// ════════════════════════════════════════════════════════════════
+// ACTUAL TIME SAVE
+// ════════════════════════════════════════════════════════════════
+async function saveActual(id) {
+  const as    = document.getElementById(`as-${id}`).value;
+  const ae    = document.getElementById(`ae-${id}`).value;
+  const notes = document.getElementById(`an-${id}`).value;
+  await api('PUT',`/api/tasks/${id}`,{ actual_start:as, actual_end:ae, notes });
+  showActual.delete(id);
+  await loadTasks();
+}
+
+// ════════════════════════════════════════════════════════════════
+// DELETE
+// ════════════════════════════════════════════════════════════════
+async function deleteTask(id) {
+  if (!confirm('Delete this task and all its subtasks?')) return;
+  await api('DELETE',`/api/tasks/${id}`);
+  await loadTasks();
+}
+
+// ════════════════════════════════════════════════════════════════
+// RENDER TREE
+// ════════════════════════════════════════════════════════════════
+function filterForToday(tasks) {
+  const today = todayStr();
+  function keep(t) {
+    const selfToday = t.date === today;
+    const kids      = (t.subtasks||[]).filter(keep);
+    if (selfToday || kids.length) {
+      return { ...t, subtasks: kids };
+    }
+    return null;
+  }
+  return tasks.map(keep).filter(Boolean);
+}
+
+function renderTree() {
+  const container = document.getElementById('task-tree');
+  const tasks = currentTab === 'today' ? filterForToday(allTasks) : allTasks;
+
+  if (!tasks.length) {
+    container.innerHTML = '<div class="empty-hint">No tasks for today. Add one above ☝</div>';
+    return;
+  }
+
+  // detect active time block ids
+  const now    = new Date();
+  const hhmm   = now.toTimeString().slice(0,5);
+  const today  = todayStr();
+  const activeIds = new Set();
+  function markActive(list) {
+    list.forEach(t => {
+      if (t.date===today && t.start_time && t.end_time &&
+          t.start_time <= hhmm && hhmm < t.end_time) activeIds.add(t.id);
+      markActive(t.subtasks||[]);
+    });
+  }
+  markActive(allTasks);
+
+  container.innerHTML = '';
+  tasks.forEach(t => container.appendChild(buildNode(t, 0, activeIds)));
+}
+
+function buildNode(task, depth, activeIds) {
+  const hasSubs  = (task.subtasks||[]).length > 0;
+  const isOpen   = expanded.has(task.id);
+  const isDone   = task.status === 'done';
+  const isActive = activeIds.has(task.id);
+  const showAct  = showActual.has(task.id);
+
+  const wrap = document.createElement('div');
+  wrap.className = `task-node${isDone?' done':''}${isActive?' active-block':''}`;
+
+  // ── row ──
+  const row = document.createElement('div');
+  row.className = 'task-row';
+
+  // checkbox
+  const chk = document.createElement('div');
+  chk.className = `task-check${isDone?' checked':''}`;
+  chk.onclick   = () => toggleComplete(task.id);
+
+  // expand toggle
+  const exp = document.createElement('button');
+  exp.className   = 'task-expand';
+  exp.textContent = hasSubs ? (isOpen ? '▾' : '▸') : '·';
+  if (hasSubs) exp.onclick = () => {
+    isOpen ? expanded.delete(task.id) : expanded.add(task.id);
+    renderTree();
+  };
+
+  // title + meta
+  const titleWrap = document.createElement('div');
+  titleWrap.className = 'task-title-wrap';
+
+  const titleEl = document.createElement('span');
+  titleEl.className   = 'task-title';
+  titleEl.textContent = task.title;
+
+  const metaEl = document.createElement('span');
+  metaEl.className = 'task-meta';
+  if (task.date) {
+    const parts = [task.date !== todayStr() ? task.date : ''];
+    if (task.start_time) parts.push(`${task.start_time}–${task.end_time||'?'}`);
+    metaEl.textContent = parts.filter(Boolean).join(' ');
+  }
+
+  // slip indicator
+  let slipEl = null;
+  if (task.actual_start && task.start_time && task.actual_start > task.start_time) {
+    slipEl = document.createElement('span');
+    slipEl.style.cssText = 'font-size:.65rem;color:var(--amber);background:var(--amber)18;padding:1px 5px;border-radius:3px';
+    slipEl.textContent = `⚠ started ${task.actual_start}`;
+  }
+
+  titleWrap.append(titleEl, metaEl);
+  if (slipEl) titleWrap.appendChild(slipEl);
+
+  // status badge + select
+  const statusSel = document.createElement('select');
+  statusSel.className = 'status-select';
+  ['pending','in_progress','done','blocked'].forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s; opt.textContent = {pending:'Pending',in_progress:'In Progress',done:'Done',blocked:'Blocked'}[s];
+    if (task.status===s) opt.selected = true;
+    statusSel.appendChild(opt);
+  });
+  statusSel.onchange = e => changeStatus(task.id, e.target.value);
+
+  // action buttons
+  const actions = document.createElement('div');
+  actions.className = 'task-actions';
+
+  const btnActual = document.createElement('button');
+  btnActual.className   = 'btn btn-sm btn-ghost';
+  btnActual.textContent = showAct ? 'Close' : '✎ Actual';
+  btnActual.onclick     = () => { showAct ? showActual.delete(task.id) : showActual.add(task.id); renderTree(); };
+
+  const btnAddSub = document.createElement('button');
+  btnAddSub.className   = 'btn btn-sm btn-ghost';
+  btnAddSub.textContent = '+ Sub';
+  btnAddSub.onclick     = () => {
+    expanded.add(task.id);
+    renderTree();
+    setTimeout(()=>document.getElementById(`sub-input-${task.id}`)?.focus(),50);
+  };
+
+  const btnDel = document.createElement('button');
+  btnDel.className   = 'btn btn-sm btn-danger';
+  btnDel.textContent = '✕';
+  btnDel.onclick     = () => deleteTask(task.id);
+
+  actions.append(btnActual, btnAddSub, btnDel);
+  row.append(chk, exp, titleWrap, statusSel, actions);
+  wrap.appendChild(row);
+
+  // ── actual time editor ──
+  if (showAct) {
+    const aRow = document.createElement('div');
+    aRow.className = 'actual-row';
+    aRow.innerHTML = `
+      <span>Actual start:</span>
+      <input id="as-${task.id}" type="time" value="${task.actual_start||''}">
+      <span>End:</span>
+      <input id="ae-${task.id}" type="time" value="${task.actual_end||''}">
+      <span>Notes:</span>
+      <textarea id="an-${task.id}" placeholder="Why it slipped, blockers…">${task.notes||''}</textarea>
+      <button class="btn btn-sm" onclick="saveActual('${task.id}')">Save</button>
+    `;
+    wrap.appendChild(aRow);
+  }
+
+  // ── subtasks ──
+  if ((hasSubs || true) && (isOpen || hasSubs)) {
+    const subCont = document.createElement('div');
+    subCont.className = 'subtask-container';
+
+    if (isOpen && hasSubs) {
+      task.subtasks.forEach(sub => subCont.appendChild(buildNode(sub, depth+1, activeIds)));
+    }
+
+    // inline add subtask row (always visible when expanded)
+    if (isOpen || !hasSubs) {
+      const addRow = document.createElement('div');
+      addRow.className = 'add-subtask-row';
+      addRow.innerHTML = `
+        <input id="sub-input-${task.id}" placeholder="Add subtask…"
+          onkeydown="if(event.key==='Enter')addSubtask('${task.id}')">
+        <input id="sub-date-${task.id}"  type="date" value="${task.date||''}">
+        <input id="sub-start-${task.id}" type="time" value="">
+        <input id="sub-end-${task.id}"   type="time" value="">
+        <button class="btn btn-sm" onclick="addSubtask('${task.id}')">Add</button>
+      `;
+      subCont.appendChild(addRow);
+    }
+
+    if (isOpen || !hasSubs) wrap.appendChild(subCont);
+
+    // show expand hint if collapsed
+    if (!isOpen && hasSubs) {
+      const hint = document.createElement('div');
+      hint.style.cssText = 'padding:0 12px 8px 38px;font-size:.72rem;color:var(--text2);cursor:pointer';
+      hint.textContent   = `▸ ${task.subtasks.length} subtask${task.subtasks.length>1?'s':''}`;
+      hint.onclick       = () => { expanded.add(task.id); renderTree(); };
+      wrap.appendChild(hint);
+    }
+  }
+
+  return wrap;
+}
+
+// ════════════════════════════════════════════════════════════════
+// SIDEBAR – CURRENT / UPCOMING
+// ════════════════════════════════════════════════════════════════
+async function loadSidebarCurrent() {
+  try {
+    const data = await api('GET','/api/tasks/current');
+    renderCurrentCard(data.current);
+    renderUpcoming(data.upcoming);
+    checkAndPushNotifications(data.upcoming);
+  } catch(e) { /* server may not be up yet */ }
+}
+
+function renderCurrentCard(task) {
+  const card = document.getElementById('current-card');
+  if (!task) {
+    card.className = 'empty';
+    card.innerHTML = `<div class="ct-label">No active block</div>
+      <div class="ct-title" style="color:var(--text2);font-size:.8rem">Nothing scheduled right now</div>`;
+    return;
+  }
+  card.className = '';
+  card.innerHTML = `
+    <div class="ct-label">Active Now</div>
+    <div class="ct-title">${task.title}</div>
+    <div class="ct-time">${task.start_time} – ${task.end_time}</div>
+  `;
+}
+
+function renderUpcoming(tasks) {
+  const ul = document.getElementById('upcoming-list');
+  if (!tasks.length) { ul.innerHTML='<p style="font-size:.78rem;color:var(--text2)">—</p>'; return; }
+  ul.innerHTML = tasks.map(t=>`
+    <div class="uc-item">
+      <span class="uc-badge">${t.start_time||'?'}</span>
+      <span class="uc-title">${t.title}</span>
+    </div>`).join('');
+}
+
+function checkAndPushNotifications(upcoming) {
+  const now = new Date();
+  upcoming.forEach(t => {
+    if (!t.start_time) return;
+    const today = todayStr();
+    const dt    = new Date(`${today}T${t.start_time}`);
+    const delta = (dt - now) / 1000;
+    const key   = `15min:${t.id}:${today}`;
+    if (delta > 0 && delta <= 900 && !notifSeen.has(key)) {
+      notifSeen.add(key);
+      pushNotif(`⏰ In 15 minutes`, `${t.title} · ${t.start_time}`);
+    }
+  });
+}
+
+function pollNotifications() {
+  loadSidebarCurrent();
+}
+
+// ════════════════════════════════════════════════════════════════
+// IN-PAGE NOTIFICATIONS
+// ════════════════════════════════════════════════════════════════
+let notifId = 0;
+function pushNotif(title, msg) {
+  const id  = ++notifId;
+  const el  = document.createElement('div');
+  el.className  = 'notif-card';
+  el.id         = `notif-${id}`;
+  el.innerHTML  = `
+    <span class="notif-close" onclick="dismissNotif(${id})">✕</span>
+    <div class="nc-title">${title}</div>
+    <div class="nc-msg">${msg}</div>
+  `;
+  document.getElementById('notif-inner').prepend(el);
+}
+
+function dismissNotif(id) {
+  document.getElementById(`notif-${id}`)?.remove();
+}
+
+// ════════════════════════════════════════════════════════════════
+// THEME
+// ════════════════════════════════════════════════════════════════
+function toggleTheme() {
+  const html  = document.documentElement;
+  const isDark= html.getAttribute('data-theme') === 'dark';
+  html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  document.getElementById('theme-toggle').textContent = isDark ? '🌙 Dark' : '☀ Light';
+}
+</script>
+</body>
+</html>
